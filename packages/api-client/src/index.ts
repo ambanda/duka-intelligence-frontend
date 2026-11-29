@@ -693,6 +693,16 @@ export class DukaApiClient {
     return this.request(method, `/v1/workspaces/${encodeURIComponent(workspaceId)}/operations/${path.map(encodeURIComponent).join("/")}${query}`, body);
   }
 
+  inboxOperation<T>(workspaceId: string, path: string[] = [], method: "GET" | "PUT" | "POST" = "GET", body?: unknown, query = ""): Promise<T> {
+    const suffix = path.length ? `/${path.map(encodeURIComponent).join("/")}` : "";
+    const providerOperation = method !== "GET" && (path[0] === "email" || path[0] === "email-accounts" || path[path.length - 1] === "actions");
+    return this.request(method, `/v1/workspaces/${encodeURIComponent(workspaceId)}/inbox${suffix}${query}`, body, providerOperation ? 60_000 : this.timeoutMs);
+  }
+
+  completeEmailOnboarding(payload: { state: string; code: string }): Promise<{ workspace_id: string }> {
+    return this.request("POST", "/v1/channels/email/onboarding/complete", payload, 60_000);
+  }
+
   knowledgeOperation(workspaceId: string, path: string[], method: "GET" | "PUT" | "POST", body?: unknown): Promise<Record<string, unknown>> {
     return this.request(method, `/v1/workspaces/${encodeURIComponent(workspaceId)}/knowledge/${path.map(encodeURIComponent).join("/")}`, body);
   }

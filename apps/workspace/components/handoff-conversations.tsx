@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCheck, CornerUpLeft, Eye, RefreshCw, Send, UserCheck, UserRound, X } from "lucide-react";
 import styles from "./handoff-conversations.module.css";
 
-type Props = { workspaceSlug: string; channelId: string; csrfToken: string; initialCase?: string };
+type Props = { workspaceSlug: string; channelId: string; csrfToken: string; initialCase?: string; embedded?: boolean; onUpdated?: () => void };
 const time = (value: string) => new Date(value).toLocaleString();
 async function responseJson<T>(response: Response): Promise<T> {
   const body = await response.json();
@@ -13,7 +13,7 @@ async function responseJson<T>(response: Response): Promise<T> {
   return body as T;
 }
 
-export function HandoffConversations({ workspaceSlug, channelId, csrfToken, initialCase }: Props) {
+export function HandoffConversations({ workspaceSlug, channelId, csrfToken, initialCase, embedded = false, onUpdated }: Props) {
   const base = `/api/bff/workspaces/${encodeURIComponent(workspaceSlug)}/channels/${encodeURIComponent(channelId)}/handoffs`;
   const [cases, setCases] = useState<HandoffCaseSummary[]>([]);
   const [selected, setSelected] = useState(initialCase || "");
@@ -31,13 +31,14 @@ export function HandoffConversations({ workspaceSlug, channelId, csrfToken, init
   const replyId = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
+    if (embedded) { setLoading(false); return; }
     try {
       const result = await responseJson<{ cases: HandoffCaseSummary[] }>(await fetch(`${base}?status=${status}`, { cache: "no-store" }));
       setCases(result.cases);
       setError("");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Conversations unavailable."); }
     finally { setLoading(false); }
-  }, [base, status]);
+  }, [base, status, embedded]);
   const loadCase = useCallback(async (id: string, before?: string) => {
     const result = await responseJson<HandoffConversation>(await fetch(`${base}/${encodeURIComponent(id)}${before ? `?before=${encodeURIComponent(before)}` : ""}`, { cache: "no-store" }));
     if (selection.current !== id) return;
@@ -77,6 +78,7 @@ export function HandoffConversations({ workspaceSlug, channelId, csrfToken, init
         if (action === "reply") { setDraft(""); replyId.current = null; }
       }
       await refresh();
+      onUpdated?.();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Action failed.");
       // Refresh ownership without discarding the unsent draft.
@@ -88,8 +90,8 @@ export function HandoffConversations({ workspaceSlug, channelId, csrfToken, init
 
   return <section className={styles.root} aria-label="Handoff conversations">
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    <div className={styles.grid}>
-      <aside className={styles.queue} aria-label="Case queue">
+    <div className={embedded ? styles.embedded : styles.grid}>
+      {!embedded && <aside className={styles.queue} aria-label="Case queue">
         <div className={styles.toolbar}><label htmlFor="handoff-filter">Cases</label><select id="handoff-filter" value={status} onChange={event => setStatus(event.target.value)}><option value="open">Open</option><option value="all">All</option></select><button type="button" title="Refresh conversations" aria-label="Refresh conversations" onClick={() => { void refresh(); if (selected) void loadCase(selected).catch(reason => setError(reason.message)); }}><RefreshCw size={17} /></button></div>
         {loading && <p role="status">Loading conversations...</p>}
         {!loading && !cases.length && <p>No {status === "open" ? "open " : ""}handoffs.</p>}
@@ -98,7 +100,7 @@ export function HandoffConversations({ workspaceSlug, channelId, csrfToken, init
           <span>{item.handoff_case_id}</span><span>{item.status.replaceAll("_", " ")} | {item.priority}</span>
           <small>{time(item.updated_at)}</small>
         </button>)}
-      </aside>
+      </aside>}
       <div className={styles.conversation} role="region" aria-label="Selected conversation">
         {!selected ? <p>Select a conversation.</p> : !view ? <p role="status">Loading conversation...</p> : <>
           <header className={styles.header}><div><h2>{view.customer_name}</h2><p>{view.handoff_case_id} | {view.status.replaceAll("_", " ")} | {view.bot_paused ? "Bot paused" : "Bot available"}</p><p>Assigned: {view.candidates.find(item => item.principal_id === view.assigned_principal_id)?.display_name || view.assigned_principal_id || "Unassigned"}</p></div>

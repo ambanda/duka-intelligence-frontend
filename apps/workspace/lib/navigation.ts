@@ -4,6 +4,7 @@ import {
   Bot,
   Cable,
   Database,
+  Inbox,
   KeyRound,
   LayoutDashboard,
   Settings,
@@ -13,6 +14,7 @@ import {
 
 export const workspaceNavigation = [
   { href: "overview", label: "Overview", icon: LayoutDashboard },
+  { href: "inbox", label: "Inbox", icon: Inbox },
   { href: "knowledge", label: "Knowledge", icon: BookOpenText },
   { href: "skills", label: "Skills", icon: Bot },
   { href: "data-sources", label: "Data sources", icon: Database },
