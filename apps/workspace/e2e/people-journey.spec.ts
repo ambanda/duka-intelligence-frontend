@@ -62,7 +62,7 @@ test("Users contact dialog collects phone atomically, renders errors and closes 
       attempts += 1;
       if (attempts === 1) return route.fulfill({ status: 422, json: { error: { message: "identity.phone_number_e164: Invalid phone number" } } });
       const body = req.postDataJSON();
-      expect(body).toMatchObject({ display_name: "Brian Otieno", relationships: ["prospect"], categories: ["consulting_interested"], identity: { channel_id: "channel-a", phone_number_e164: "+254700000002", marketing_consent: null } });
+      expect(body).toMatchObject({ display_name: "Brian Otieno", relationships: ["prospect"], categories: ["consulting_interested"], phone_number_e164: "+254700000002", identity: { channel_id: "channel-a", identifier_type: "phone", value: "+254700000002", marketing_consent: null } });
       const person = { ...body, contact_id: "person-b", status: "active", version: 1, membership_version: 1, identities: [] };
       contacts.push(person); return route.fulfill({ json: person });
     }
@@ -74,6 +74,7 @@ test("Users contact dialog collects phone atomically, renders errors and closes 
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name", { exact: true }).fill("Brian Otieno");
   await dialog.getByLabel("Phone number", { exact: true }).fill("+254700000002");
+  await dialog.getByLabel("Link communication channel", { exact: true }).check();
   await dialog.getByLabel("New tags", { exact: true }).fill("Consulting interested");
   await dialog.getByRole("button", { name: "Save contact" }).click();
   await expect(dialog.getByRole("alert")).toContainText("identity.phone_number_e164");

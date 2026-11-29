@@ -19,12 +19,12 @@ async function handle(request: NextRequest, { params }: Params) {
     const allowed = method === "GET"
       ? /^(people(\/[^/]+)?|lifecycle-rules|channels|dispatches\/[^/]+|data-sources|setup)$/.test(route)
       : method === "POST"
-        ? /^(people|people\/[^/]+\/(reachability|principal|access|membership)|dispatches|dispatches\/[^/]+\/confirm|data-sources\/[^/]+\/(test|sync|pause|resume)|content)$/.test(route)
+        ? /^(people|people\/[^/]+\/(reachability|identity-link|principal|access|membership)|dispatches|dispatches\/[^/]+\/confirm|data-sources\/[^/]+\/(test|sync|pause|resume)|content)$/.test(route)
         : /^(people\/[^/]+|lifecycle-rules|data-sources\/[^/]+|setup\/skills\/[^/]+)$/.test(route);
     if (!allowed || path.some((part) => !/^[a-zA-Z0-9_.:-]+$/.test(part))) throw new BffError(404, "operation_not_found", "Workspace operation was not found.");
     if (method !== "GET") requireBffMutation(request, session);
     const query = new URLSearchParams();
-    for (const key of ["search", "after", "limit", "relationship"]) {
+    for (const key of ["search", "after", "limit", "relationship", "category", "channel_type", "identifier_type"]) {
       const value = request.nextUrl.searchParams.get(key);
       if (value) query.set(key, value);
     }

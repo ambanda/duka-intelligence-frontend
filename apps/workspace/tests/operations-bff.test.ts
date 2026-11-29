@@ -26,6 +26,13 @@ it("requires CSRF before a dispatch is confirmed", async () => {
   expect((await POST(new NextRequest("https://app.test/operations/dispatches/d/confirm", { method: "POST", body: "{}" }), params(["dispatches", "d", "confirm"]))).status).toBe(403);
   expect(mocks.operation).not.toHaveBeenCalled();
 });
+it("forwards multichannel contact filters and checks CSRF on reviewed identity links",async () => {
+  await GET(new NextRequest("https://app.test/operations/people?category=vip&channel_type=email&identifier_type=phone&tenant_id=foreign"),params(["people"]));
+  expect(mocks.operation).toHaveBeenLastCalledWith("authorized-workspace",["people"],"GET",undefined,"?category=vip&channel_type=email&identifier_type=phone");
+  const body={identity_id:"email-id",expected_contact_id:"source"};
+  expect((await POST(new NextRequest("https://app.test/operations/people/target/identity-link",{method:"POST",body:JSON.stringify(body)}),params(["people","target","identity-link"]))).status).toBe(200);
+  expect(mocks.mutation).toHaveBeenCalledOnce();
+});
 it.each([["setup", "skills", "common.public_faq"], ["people", "person-1"]])("allows governed PUT routes: %s", async (...path) => {
   const response = await PUT(new NextRequest("https://app.test/operations", { method: "PUT", body: "{}" }), params(path));
   expect(response.status).toBe(200); expect(mocks.mutation).toHaveBeenCalledOnce();
