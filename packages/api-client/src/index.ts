@@ -699,7 +699,7 @@ export class DukaApiClient {
     return this.request(method, `/v1/workspaces/${encodeURIComponent(workspaceId)}/inbox${suffix}${query}`, body, providerOperation ? 60_000 : this.timeoutMs);
   }
 
-  completeEmailOnboarding(payload: { state: string; code: string }): Promise<{ workspace_id: string }> {
+  completeEmailOnboarding(payload: { state: string; code?: string;error?:string }): Promise<{ workspace_id: string;session_id?:string }> {
     return this.request("POST", "/v1/channels/email/onboarding/complete", payload, 60_000);
   }
 

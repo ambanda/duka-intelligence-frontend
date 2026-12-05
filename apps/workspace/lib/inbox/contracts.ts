@@ -1,6 +1,6 @@
 export const inboxViews = ["all", "mine", "unassigned", "waiting", "resolved"] as const;
 export type InboxView = typeof inboxViews[number];
-export type Staff = { principal_id: string; display_name: string };
+export type Staff = { principal_id: string; display_name: string;shop_ids?:string[];workspace_wide?:boolean };
 export type Inbox = {
   inbox_id: string; display_name: string; channel_type?: string;
   channel_ids?: string[]; member_principal_ids?: string[]; primary_principal_ids?: string[];
@@ -18,6 +18,7 @@ export type EmailAccount = {
   email_address: string; provider: string; status: string;
   mailbox_id?: string; provider_organization_id?: string;
   last_synced_at?: string | null; error_code?: string | null;
+  shop_id?:string|null;sync_enabled?:boolean;connection_version?:number;sync_policy?:{mode:string;days:number};
 };
 export type InboxInventory = { inboxes: Inbox[]; email_accounts: EmailAccount[]; staff: Staff[]; can_manage?: boolean };
 export type ThreadSummary = {

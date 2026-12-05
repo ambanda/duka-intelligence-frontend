@@ -1,0 +1,4 @@
+.accounts table { min-width: 720px; }
+.accounts th { white-space: nowrap; }
+.accounts td { min-width: 90px; }
+.accounts td:first-child { min-width: 210px; }

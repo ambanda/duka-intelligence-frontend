@@ -25,11 +25,16 @@ it("rejects callbacks without a workspace session before exchanging the code", a
   expect(mocks.complete).not.toHaveBeenCalled();
   expect(response.headers.get("location")).toBe("https://app.example.org/sign-in?error=email_authorization_failed");
 });
-it("does not forward malformed state, provider errors, or cross-workspace redirects", async () => {
+it("does not forward malformed state or cross-workspace redirects", async () => {
   await GET(request("state=bad&code=code"));
-  await GET(request(`state=${state}&error=access_denied`));
   expect(mocks.complete).not.toHaveBeenCalled();
   mocks.complete.mockResolvedValue({ workspace_id: "foreign" });
   const response = await GET(request());
   expect(response.headers.get("location")).toBe("https://app.example.org/w/clinic/inbox?error=email_authorization_failed");
+});
+it("returns a cancelled connection to its originating workspace without forwarding provider descriptions",async()=>{
+  mocks.complete.mockResolvedValue({workspace_id:"workspace-a",session_id:"email_connect_123"});
+  const response=await GET(request(`state=${state}&error=access_denied&error_description=private-provider-text`));
+  expect(mocks.complete).toHaveBeenCalledWith({state,error:"access_denied"});
+  expect(response.headers.get("location")).toBe("https://app.example.org/w/clinic/channels/email/connect?session=email_connect_123");
 });

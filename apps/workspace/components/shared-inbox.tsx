@@ -8,13 +8,13 @@ import { SharedInboxThread } from "./shared-inbox-thread";
 import { inboxJson, inboxViews, type ActionRequest, type InboxInventory, type InboxThread, type InboxView, type ThreadSummary } from "@/lib/inbox/contracts";
 import styles from "./shared-inbox.module.css";
 
-type Props = { workspaceSlug: string; csrfToken: string; principalId: string; canManage: boolean; initialThread?: string };
+type Props = { workspaceSlug: string; csrfToken: string; principalId: string; canManage: boolean; initialThread?: string;initialSettings?:boolean };
 export type InboxFetch = <T>(path?: string, method?: "GET" | "POST" | "PUT", body?: unknown, signal?: AbortSignal) => Promise<T>;
 export const inboxTime = (value?: string | null) => value ? new Date(value).toLocaleString() : "";
 const message = (error: unknown) => error instanceof Error ? error.message : "Inbox is unavailable.";
 const viewLabels: Record<InboxView, string> = { all: "All", mine: "Mine", unassigned: "Unassigned", waiting: "Waiting", resolved: "Resolved" };
 
-export function SharedInbox({ workspaceSlug, csrfToken, principalId, canManage, initialThread }: Props) {
+export function SharedInbox({ workspaceSlug, csrfToken, principalId, canManage, initialThread,initialSettings=false }: Props) {
   const base = `/api/bff/workspaces/${encodeURIComponent(workspaceSlug)}/inbox`;
   const request: InboxFetch = useCallback(async <T,>(path = "", method: "GET" | "POST" | "PUT" = "GET", body?: unknown, signal?: AbortSignal): Promise<T> =>
     inboxJson<T>(await fetch(base + path, {
@@ -28,7 +28,7 @@ export function SharedInbox({ workspaceSlug, csrfToken, principalId, canManage, 
   const [view, setView] = useState<InboxView>("all");
   const [inbox, setInbox] = useState("");
   const [revision, setRevision] = useState(0);
-  const [settings, setSettings] = useState(false);
+  const [settings, setSettings] = useState(initialSettings&&canManage);
   const [loading, setLoading] = useState(true);
   const [inventoryError, setInventoryError] = useState("");
   const [listError, setListError] = useState("");
@@ -115,7 +115,7 @@ export function SharedInbox({ workspaceSlug, csrfToken, principalId, canManage, 
     </div>
     {inventoryError && <p role="alert" className={styles.error}>{inventoryError}</p>}
     {authorizationError && <p role="alert" className={styles.error}>{authorizationError}</p>}
-    {settings && canManage && inventory && <InboxSettings inventory={inventory} request={request} onSaved={refresh} />}
+      {settings && canManage && inventory && <InboxSettings workspaceSlug={workspaceSlug} inventory={inventory} request={request} onSaved={refresh} />}
     <div className={styles.grid}>
       <aside className={styles.queue} aria-label="Threads" aria-busy={loading}>
         {listError && <p role="alert" className={styles.error}>{listError}</p>}

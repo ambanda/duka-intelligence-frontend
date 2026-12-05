@@ -73,7 +73,7 @@ export function ChannelsPanel({ canManage, csrfToken, workspaceSlug }: { canMana
   if (loading) return <div className="loading-state" aria-live="polite"><RefreshCw className="spin" size={18} />Loading authorized channels...</div>;
   if (error) return <div className="error-state"><AlertTriangle size={20} /><div><strong>Channels unavailable</strong><p>{error.message}</p>{error.status === 401 ? <Link className="text-link" href="/sign-in">Sign in again</Link> : <button className="duka-button duka-button--secondary" onClick={load}>Retry</button>}</div></div>;
   if (!data || !data.channels.length) {
-    return <OperationalEmptyState actionHref={`/w/${workspaceSlug}/channels/whatsapp/connect`} actionLabel="Connect WhatsApp" description="No channels are connected. Add a WhatsApp Business account, then assign internal, self-service, or campaign access policies." icon={MessageCircleMore} title="No connected channels" />;
+    return <OperationalEmptyState actionHref={`/w/${workspaceSlug}/channels/whatsapp/connect`} actionLabel="Connect WhatsApp" description="No WhatsApp accounts are connected." icon={MessageCircleMore} title="WhatsApp" />;
   }
 
   return (

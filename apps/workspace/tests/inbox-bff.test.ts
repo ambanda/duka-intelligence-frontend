@@ -23,6 +23,25 @@ beforeEach(() => {
   mocks.workspace.mockReturnValue({ workspaceId: "authorized-workspace", roles: ["owner"] });
   mocks.operation.mockResolvedValue({ inboxes: [], email_accounts: [], staff: [] });
 });
+it("validates managed email requests and keeps tenant scope authoritative",async()=>{
+  const payload={provider:"microsoft365",shop_id:"east",inbox_name:"East support",member_principal_ids:["staff-1"],primary_principal_ids:["staff-1"],sync_policy:{mode:"new_only",days:30},idempotency_key:"request-123"};
+  const result=await POST(req("POST",payload),params(["email","onboarding","prepare"]));
+  expect(result.status).toBe(200);expect(mocks.mutation).toHaveBeenCalledOnce();
+  expect(mocks.operation).toHaveBeenLastCalledWith("authorized-workspace",["email","onboarding","prepare"],"POST",payload,"");
+  expect((await POST(req("POST",{...payload,tenant_id:"foreign"}),params(["email","onboarding","prepare"]))).status).toBe(400);
+});
+it("restricts provider readiness, connection status and disconnect to channel administrators",async()=>{
+  mocks.workspace.mockReturnValue({workspaceId:"authorized-workspace",roles:["staff"]});
+  expect((await GET(req(),params(["email","providers"]))).status).toBe(403);
+  expect((await GET(req(),params(["email","connections","session-1"]))).status).toBe(403);
+  expect((await POST(req("POST",{action:"disconnect",expected_version:1}),params(["email-accounts","mail-1","actions"]))).status).toBe(403);
+  expect(mocks.operation).not.toHaveBeenCalled();
+});
+it("validates mailbox version and action before proxying lifecycle operations",async()=>{
+  expect((await POST(req("POST",{action:"disconnect",expected_version:0}),params(["email-accounts","mail-1","actions"]))).status).toBe(400);
+  expect((await POST(req("POST",{action:"disconnect",expected_version:2}),params(["email-accounts","mail-1","actions"]))).status).toBe(200);
+  expect(mocks.operation).toHaveBeenLastCalledWith("authorized-workspace",["email-accounts","mail-1","actions"],"POST",{action:"disconnect",expected_version:2,revoke_provider:false},"");
+});
 it("uses authoritative membership, strips unapproved filters, and disables caching", async () => {
   const response = await GET(req("GET", undefined, "?view=mine&inbox_id=support&tenant_id=foreign&workspace_id=other"), params(["threads"]));
   expect(response.status).toBe(200);
