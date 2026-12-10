@@ -8,14 +8,24 @@ test("assigned workspace is available and a modified slug is denied", async ({ p
   await expect(page.getByRole("heading", { name: "Workspace unavailable" })).toBeVisible();
 });
 
-test("channels renders live BFF data and disconnects through a CSRF mutation", async ({ page }) => {
+test("channels renders live BFF data and disconnects through a CSRF mutation", async ({ page }, testInfo) => {
   let disconnected = false;
+  let emailUnavailable = false;
+  await page.route("**/api/bff/workspaces/workspace-e2e/inbox", route => emailUnavailable
+    ? route.fulfill({ status: 503, json: { error: { message: "Email accounts are temporarily unavailable." } } })
+    : route.fulfill({ json: { inboxes: [{ inbox_id: "front-desk", display_name: "Front Desk" }], staff: [],
+      email_accounts: [{ email_account_id: "mail-1", inbox_id: "front-desk", email_address: "support@example.org", provider: "gmail", status: "active" }] } }));
   await page.route("**/api/bff/workspaces/workspace-e2e/channels", async (route) => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ pending_onboarding_sessions: [], channels: [{
       channel_id: "channel-1", channel_type: "whatsapp", transport: "whatsapp_cloud_api", display_number: "+254700000000",
       display_name: "E2E SACCO", status: "active", sector: "sacco", default_shop_id: "hq", waba_identifier: "123...789",
       webhook_health: { status: "healthy", healthy: true, last_received_at: "2030-01-01T00:00:00Z" },
+      onboarding_status: null, created_at: "2030-01-01T00:00:00Z", updated_at: "2030-01-01T00:00:00Z",
+    }, {
+      channel_id: "email-1", channel_type: "email", transport: "email_api", display_number: null,
+      display_name: "Connected mailbox", status: "active", sector: "sacco", default_shop_id: "hq", waba_identifier: "Not available",
+      webhook_health: { status: "unconfigured", healthy: false, last_received_at: null },
       onboarding_status: null, created_at: "2030-01-01T00:00:00Z", updated_at: "2030-01-01T00:00:00Z",
     }] }),
   }));
@@ -27,8 +37,21 @@ test("channels renders live BFF data and disconnects through a CSRF mutation", a
 
   await page.goto("/w/workspace-e2e/channels", { waitUntil: "domcontentloaded" });
   await expect(page.getByText("E2E SACCO")).toBeVisible();
+  await expect(page.locator(".channel-row")).toHaveCount(1);
+  await expect(page.getByRole("link", { name: "Manage Connected mailbox", exact: true })).toHaveCount(0);
+  const whatsapp = page.getByRole("region", { name: "WhatsApp channels", exact: true });
+  const email = page.getByRole("region", { name: "Email channels", exact: true });
+  await expect(whatsapp).toContainText("E2E SACCO");
+  await expect(email).toContainText("support@example.org");
+  expect(await whatsapp.evaluate((node) => !!(node.compareDocumentPosition(document.querySelector('[aria-label="Email channels"]')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("whatsapp-and-email-channels.png"), fullPage: true });
   await page.getByRole("button", { name: "Disconnect E2E SACCO" }).click();
   await expect.poll(() => disconnected).toBe(true);
+  emailUnavailable = true;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(whatsapp).toContainText("E2E SACCO");
+  await expect(email).toContainText("Email accounts are temporarily unavailable.");
 });
 
 test("Meta Embedded Signup submits the one-time code immediately through the BFF", async ({ page }) => {

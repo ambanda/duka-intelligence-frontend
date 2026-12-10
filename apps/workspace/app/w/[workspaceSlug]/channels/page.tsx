@@ -21,7 +21,10 @@ export default async function ChannelsPage({ params }: { params: Promise<{ works
         eyebrow="Access channels"
         title="Channels"
       />
-      <ChannelsPanel canManage={canManageChannels(membership.roles)} csrfToken={session.csrfToken} workspaceSlug={workspaceSlug} />
+      <section className="operational-section" aria-label="WhatsApp channels">
+        <h2>WhatsApp accounts</h2>
+        <ChannelsPanel canManage={canManageChannels(membership.roles)} csrfToken={session.csrfToken} workspaceSlug={workspaceSlug} />
+      </section>
       <EmailChannelsPanel canManage={canManageChannels(membership.roles)} workspaceSlug={workspaceSlug}/>
     </>
   );
