@@ -1,0 +1,7 @@
+.rules, .rules form { min-width: 0; max-width: 100%; }
+.rules fieldset { min-width: 0; max-width: 100%; margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 6px; }
+.rules legend { padding: 0 6px; font-size: 13px; }
+.rules input, .rules select { width: 100%; min-width: 140px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; font: inherit; }
+.rules input { min-width: 180px; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; padding-top: 12px; }
+.actions button { flex-shrink: 0; }

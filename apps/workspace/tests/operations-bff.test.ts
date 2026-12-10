@@ -26,6 +26,19 @@ it("requires CSRF before a dispatch is confirmed", async () => {
   expect((await POST(new NextRequest("https://app.test/operations/dispatches/d/confirm", { method: "POST", body: "{}" }), params(["dispatches", "d", "confirm"]))).status).toBe(403);
   expect(mocks.operation).not.toHaveBeenCalled();
 });
+
+it("scopes sender filters and requires administrator CSRF for classification changes", async () => {
+  await GET(new NextRequest("https://app.test/operations/people?record_view=system&tenant_id=foreign"), params(["people"]));
+  expect(mocks.operation).toHaveBeenLastCalledWith("authorized-workspace", ["people"], "GET", undefined, "?record_view=system");
+  const path = ["people", "person-1", "identities", "identity-1", "classification"];
+  expect((await PUT(new NextRequest("https://app.test/operations", { method: "PUT", body: JSON.stringify({ override: "contact", expected_version: 1 }) }), params(path))).status).toBe(200);
+  expect(mocks.mutation).toHaveBeenCalledOnce();
+  mocks.membership.mockReturnValue({ workspaceId: "authorized-workspace", roles: ["channel_admin"] });
+  mocks.operation.mockClear();
+  expect((await PUT(new NextRequest("https://app.test/operations", { method: "PUT", body: "{}" }), params(path))).status).toBe(403);
+  expect((await PUT(new NextRequest("https://app.test/operations", { method: "PUT", body: "{}" }), params(["sender-rules"]))).status).toBe(403);
+  expect(mocks.operation).not.toHaveBeenCalled();
+});
 it("forwards multichannel contact filters and checks CSRF on reviewed identity links",async () => {
   await GET(new NextRequest("https://app.test/operations/people?category=vip&channel_type=email&identifier_type=phone&tenant_id=foreign"),params(["people"]));
   expect(mocks.operation).toHaveBeenLastCalledWith("authorized-workspace",["people"],"GET",undefined,"?category=vip&channel_type=email&identifier_type=phone");

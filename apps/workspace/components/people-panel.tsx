@@ -6,6 +6,7 @@ import { useOperations, field, rows, labels, type OperationRow as Row } from "./
 import { PeopleContactDialog } from "./people-contact-dialog";
 import { PeopleLifecycleSettings } from "./people-lifecycle-settings";
 import { PeopleIdentityLink } from "./people-identity-link";
+import { PeopleSenderSettings, SenderIdentityList } from "./people-sender-settings";
 import { channelIdentifierType, linkableChannels } from "@/lib/people/identifiers";
 
 const split = (value: FormDataEntryValue | null) => String(value || "").split(",").map((s) => s.trim()).filter(Boolean);
@@ -22,6 +23,7 @@ export function PeoplePanel({ workspaceSlug, csrfToken }: { workspaceSlug: strin
   const [category, setCategory] = useState("");
   const [channelFilter, setChannelFilter] = useState("");
   const [identifierFilter, setIdentifierFilter] = useState("");
+  const [recordView, setRecordView] = useState("people");
   const [reachChannel, setReachChannel] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [person, setPerson] = useState<Row | null>(null);
@@ -33,14 +35,14 @@ export function PeoplePanel({ workspaceSlug, csrfToken }: { workspaceSlug: strin
   const loadEpoch = useRef(0);
   const load = useCallback(async (after = "") => {
     const epoch = ++loadEpoch.current;
-    const query = new URLSearchParams({ search, after, relationship: tab === "all" ? "" : tab, category, channel_type: channelFilter, identifier_type: identifierFilter });
+    const query = new URLSearchParams({ search, after, relationship: tab === "all" ? "" : tab, category, channel_type: channelFilter, identifier_type: identifierFilter, record_view: recordView });
     const result = await api(`people?${query}`);
     if (epoch !== loadEpoch.current) return;
     setContacts((old) => after ? [...old, ...rows(result.contacts)] : rows(result.contacts));
     setCursor(String(result.next_cursor || ""));
     setCategories(labels(result.categories));
     setStaff(rows(result.staff));
-  }, [api, search, tab, category, channelFilter, identifierFilter]);
+  }, [api, search, tab, category, channelFilter, identifierFilter, recordView]);
   useEffect(() => { void load().catch((e) => setError(String(e))); }, [load]);
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") void load().catch((e) => setError(String(e))); };
@@ -92,20 +94,21 @@ export function PeoplePanel({ workspaceSlug, csrfToken }: { workspaceSlug: strin
     </div>
     {error && <p role="alert" className="error-state">{error}</p>}{notice && <p role="status">{notice}</p>}
     <label className="people-search"><Search size={17} /><input name="contact-search" aria-label="Find contact" placeholder="Name, email, phone or tag" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
+    <label>Records<select name="record-view" value={recordView} onChange={event => { setRecordView(event.target.value); setSelected([]); }}><option value="people">People</option><option value="system">System senders</option><option value="all">All records</option></select></label>
     <div className="knowledge-toolbar"><label>Tag<select value={category} onChange={event => setCategory(event.target.value)}><option value="">All tags</option>{categories.map(item => <option key={item} value={item}>{item.replaceAll("_"," ")}</option>)}</select></label>
       <label>Reachable channel<select value={channelFilter} onChange={event => setChannelFilter(event.target.value)}><option value="">All channels</option>{[...new Set(channels.map(item => field(item,"channel_type")).filter(Boolean))].map(item => <option key={item} value={item}>{item}</option>)}</select></label>
       <label>Has identifier<select value={identifierFilter} onChange={event => setIdentifierFilter(event.target.value)}><option value="">Any identifier</option><option value="email">Email</option><option value="phone">Phone</option></select></label></div>
     <div className="knowledge-scroll"><table><thead><tr><th>Select</th><th>Contact</th><th>Relationship</th><th>Tags / sources</th><th>Reachability</th><th>Status</th></tr></thead><tbody>{visible.map((row) => <tr key={field(row, "contact_id")}>
       <td><input type="checkbox" aria-label={`Select ${field(row, "display_name")}`} checked={selected.includes(field(row, "contact_id"))} onChange={(e) => setSelected((old) => e.target.checked ? [...old, field(row, "contact_id")] : old.filter((id) => id !== row.contact_id))} /></td>
       <td><button className="duka-button duka-button--quiet" onClick={() => void run(async () => { setPerson(await api(`people/${field(row, "contact_id")}`)); setEditing(false); })}><UserRound size={16} />{field(row, "display_name") || field(row,"email") || "Unnamed contact"}</button><div>{field(row,"email")}</div><div>{field(row,"phone_number_e164")}</div><small className="reference-text">{field(row, "contact_id")}</small></td>
-      <td>{labels(row.relationships).join(", ")}</td><td>{labels(row.categories).map((key) => <span className="people-tag" key={key}>{key.replaceAll("_", " ")}</span>)}{labels(row.entry_sources).map((key) => <span className="people-tag people-tag--source" key={key}>Source: {key.replaceAll("_", " ")}</span>)}</td><td>{rows(row.identities).map((i) => <div key={field(i, "identity_id")}>{field(i, "channel_type")}: {field(i, "provider_identity")}</div>)}</td><td>{row.do_not_contact ? "Do not contact" : field(row, "status")}</td>
+      <td>{labels(row.relationships).join(", ")}</td><td>{labels(row.categories).map((key) => <span className="people-tag" key={key}>{key.replaceAll("_", " ")}</span>)}{labels(row.entry_sources).map((key) => <span className="people-tag people-tag--source" key={key}>Source: {key.replaceAll("_", " ")}</span>)}</td><td>{rows(row.identities).map((i) => <div key={field(i, "identity_id")}>{field(i, "channel_type")}: {field(i, "provider_identity")}</div>)}</td><td>{row.system_only ? "System / Notification" : row.do_not_contact ? "Do not contact" : field(row, "status")}</td>
     </tr>)}</tbody></table>{!visible.length && <p>No matching contacts.</p>}</div>
     {cursor && <button className="duka-button duka-button--secondary" onClick={() => void run(() => load(cursor))}>Load more</button>}
     {tab === "staff" && <section className="operational-section"><h2>Authorized workspace assignments</h2><EvidenceTable records={staff} columns={["display_name", "principal_id", "email", "phone_number_e164", "role", "permission_set", "contact_id"]} /></section>}
     {editing && <PeopleContactDialog workspaceSlug={workspaceSlug} csrfToken={csrfToken} person={person} channels={channels} categories={categories} onClose={() => setEditing(false)} onSaved={(saved) => { setPerson(saved); setEditing(false); setTab("all"); setSearch(""); void run(() => load()); }} />}
     {person && !editing && <section className="operational-section" id="contact-detail"><div className="knowledge-toolbar"><h2>{field(person, "display_name")}</h2><div><button className="duka-button duka-button--secondary" onClick={() => setEditing(true)}>Edit contact</button><button className="duka-button duka-button--quiet" onClick={() => setPerson(null)}>Close</button></div></div>
       <a className="reference-text" href={`?contact=${encodeURIComponent(field(person, "contact_id"))}`}><Link2 size={14} />{field(person, "contact_id")}</a>
-      <h3>Channel identities</h3><EvidenceTable records={rows(person.identities)} columns={["channel_id", "provider_identity", "verification_status"]} />
+      <h3>Channel identities</h3><SenderIdentityList identities={rows(person.identities)} busy={busy} onChange={(identity, override) => void run(async () => setPerson(await api(`people/${field(person, "contact_id")}/identities/${field(identity, "identity_id")}/classification`, "PUT", { override, expected_version: identity.sender_version })))} />
       <h3>Contact identifiers</h3><EvidenceTable records={rows(person.contact_identifiers)} columns={["identifier_type","value","label","is_primary","is_shared","verification_status","source","status"]} />
       {labels(person.missing_identifiers).length > 0 && <p>Not recorded: {labels(person.missing_identifiers).join(", ")}</p>}
       {rows(person.duplicate_candidates).length > 0 && <><h3>Possible duplicates / shared identifiers</h3><EvidenceTable records={rows(person.duplicate_candidates)} columns={["display_name","contact_id","identifier_type","value"]} /></>}
@@ -128,6 +131,7 @@ export function PeoplePanel({ workspaceSlug, csrfToken }: { workspaceSlug: strin
       <details><summary>Grant staff access</summary><form className="knowledge-form" onSubmit={access}><label>Principal ID<input name="principal" required /></label><label>Staff email<input name="email" type="email" defaultValue={field(person,"email")} /></label><label>Staff phone (E.164)<input name="phone" type="tel" defaultValue={field(person,"phone_number_e164")} /></label><label>Role<select name="role"><option value="receptionist">Receptionist</option><option value="manager">Manager</option><option value="admin">Admin</option></select></label><label>Permission set<select name="permission"><option value="read_knowledge">Read knowledge</option><option value="manage_workspace">Manage workspace</option></select></label><fieldset><legend>Operational assignments</legend>{["front_desk", "service_desk", "back_office"].map((c) => <label key={c}><input name="centre" type="checkbox" value={c} />{c.replaceAll("_", " ")}</label>)}</fieldset><button className="duka-button duka-button--primary" disabled={busy}><Save size={16} />Grant access</button></form></details>
     </section>}
     <PeopleLifecycleSettings workspaceSlug={workspaceSlug} csrfToken={csrfToken} />
+    <PeopleSenderSettings workspaceSlug={workspaceSlug} csrfToken={csrfToken} channels={channels} />
   </div>;
 }
 
